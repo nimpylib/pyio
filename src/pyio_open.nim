@@ -273,9 +273,28 @@ template readlineImpl(self: RawIOBase; cond): untyped{.dirty.} =
   var res: string
   res.add self.readlineTill(res, cond)
   res
-proc readline*(self: RawIOBase): PyBytes {.raises: [IOError].} = bytes readlineImpl(self, true)
-proc readline*(self: RawIOBase, size: Natural): PyBytes =
+
+{.pragma: EncodingIOEffects, raises: [IOError, ValueError, LookupError, OSError].}
+{.pragma: rIOError, raises: [IOError].}
+template notImpl = doAssert false, "not impl"
+
+method readline*(self: IOBase; res: var string) {.EncodingIOEffects, base.} = notImpl
+method readline*(self: IOBase, size: int; res: var string) {.EncodingIOEffects, base.} = notImpl
+
+proc readline*(self: RawIOBase): PyBytes {.rIOError.} = bytes readlineImpl(self, true)
+proc readline*(self: RawIOBase, size: Natural): PyBytes {.rIOError.} =
   bytes readlineImpl(self, res.len<size)
+
+{.pragma: empty.}
+template gen(RawIOBase; readline; pragmas: untyped = empty) {.dirty.} =
+  method readline*(self: RawIOBase; res: var string){.pragmas.} = res = $self.readline()
+  method readline*(self: RawIOBase, size: int; res: var string) {.pragmas.} = res = $self.readline size
+
+template genRl(RawIOBase; pragmas: untyped = empty) {.dirty.} = gen(RawIOBase, readline, pragmas)
+template genR (RawIOBase; pragmas: untyped = empty) {.dirty.} = gen(RawIOBase, read, pragmas)
+
+genRl RawIOBase, rIOError
+
 
 template readlineWithTill(Till) =
   template addTill(nl) = result.add Till(nl)
@@ -308,7 +327,8 @@ proc readline*(self: NoEncTextIOWrapper, size: int): PyStr =
   # XXX: see above
   result = str self.readlineImpl(size)
 
-{.pragma: EncodingIOEffects, raises: [IOError, ValueError, LookupError, OSError].}
+genRl NoEncTextIOWrapper, EncodingIOEffects
+
 
 proc readline*(self: TextIOWrapper): PyStr {.EncodingIOEffects.} =
   ## Python's readline
@@ -336,6 +356,12 @@ proc readline*(self: TextIOWrapper): PyStr {.EncodingIOEffects.} =
 proc readline*(self: TextIOWrapper, size: Natural): PyStr =
   result = self.readlineImpl(size)
   Iencode
+
+genRl TextIOWrapper, EncodingIOEffects
+
+
+method read*(self: IOBase; res: var string) {.EncodingIOEffects, base.} = notImpl
+method read*(self: IOBase, size: int; res: var string) {.EncodingIOEffects, base.} = notImpl
 
 proc read*(self: RawIOBase): PyBytes {.raises: [IOError].} = bytes self.file.readAll
 proc readImpl(self: RawIOBase, size: int): string =
@@ -379,18 +405,29 @@ proc read*(self: TextIOWrapper, size: int): PyStr =
   result = self.readImpl(size)
   Iencode
 
-proc write(self: IOBase, s: string): int{.discardable, raises: [IOError].} =
+genR RawIOBase, rIOError
+genR NoEncTextIOWrapper, EncodingIOEffects
+genR TextIOWrapper, EncodingIOEffects
+
+
+proc writeAux(self: IOBase, s: string): int{.discardable, raises: [IOError].} =
   self.file.write s
   s.len
+
+method write*(self: IOBase, s: string): int {.discardable, EncodingIOEffects, base.} =
+  writeAux(self, s)
+
+template genW(RawIOBase; body) {.dirty.} =
+  method write*(self: RawIOBase, s: string): int {.discardable, EncodingIOEffects.} = body
 
 proc write*(self: RawIOBase, s: openArray[char]): int{.discardable, raises: [IOError].} =
   var text = newString(s.len)
   for i, c in s:
     text[i] = c
-  write(IOBase(self), text)
+  writeAux(IOBase(self), text)
 
 proc write*(self: RawIOBase, s: PyBytes): int{.discardable, raises: [IOError].} =
-  write(IOBase(self), $s)
+  writeAux(IOBase(self), $s)
 
 const UniversalNewLineForWrite =
   when defined(js): "\n"  # os.linesep of node/deno
@@ -408,7 +445,7 @@ proc writeImpl(self: NoEncTextIOWrapper, s: string, cvtRet: proc(s: string): int
 
 proc write*(self: NoEncTextIOWrapper, s: PyStr): int{.discardable.} =
   proc cvtRet(oriStr: string): int =
-    discard write(IOBase(self), s)
+    discard writeAux(IOBase(self), s)
     s.len
   writeImpl(self, s, cvtRet)
 
@@ -438,10 +475,13 @@ proc write*(self: TextIOWrapper, s: PyStr): int{.discardable, EncodingIOEffects.
   
   proc cvtRet(oriStr: string): int {.EncodingIOEffects.}=
     let data = self.codec.encode(oriStr)
-    discard write(IOBase(self), data)
+    discard writeAux(IOBase(self), data)
     oriStr.runeLen
     #TODO:opt dup call of runeLen
   writeImpl(self, s, cvtRet)
+
+genW NoEncTextIOWrapper, self.write str s
+genW      TextIOWrapper, self.write str s
 
 #[
 proc truncate*(self: IOBase): int{.discardable.} =

@@ -2,18 +2,7 @@ import std/unittest
 import std/[strutils, unicode]
 
 import pyio_open as io
-
-const fn = "tempfiletest2"
-
-proc binWrite(s: string) =
-  var f = io.open(fn, "wb")
-  discard f.write(bytes s)
-  f.close()
-
-proc binRead(): string =
-  var f = io.open(fn, "rb")
-  result = $f.read()
-  f.close()
+import ./utils
 
 test "w+r":
   binWrite "abc"
