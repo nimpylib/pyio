@@ -439,7 +439,8 @@ proc write*(self: TextIOWrapper, s: PyStr): int{.discardable, EncodingIOEffects.
   proc cvtRet(oriStr: string): int {.EncodingIOEffects.}=
     let data = self.codec.encode(oriStr)
     discard write(IOBase(self), data)
-    data.runeLen
+    oriStr.runeLen
+    #TODO:opt dup call of runeLen
   writeImpl(self, s, cvtRet)
 
 #[
