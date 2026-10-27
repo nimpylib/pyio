@@ -92,7 +92,7 @@ proc parseNewLineType(nl: string): NewLineType =
   else:  # err like Python
     raise newException(ValueError, "illegal newline value: " & nl)
 
-proc initNewLineMode(self: NoEncTextIOBase, newline: string) =
+proc initNewLineMode(self: TextIOBase, newline: string) =
   self.newline = parseNewLineType newline
 
 proc newNoEncTextIO*(file: nio.File, name: string,

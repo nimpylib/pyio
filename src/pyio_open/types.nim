@@ -35,11 +35,13 @@ type
 
 
 type
-  NoEncTextIOBase* = ref object of IOBase
+  TextIOBase* = ref object of IOBase
+    newline: NewlineType
+  NoEncTextIOWrapper* = ref object of TextIOBase
     ## no encoding conversion is performed on underlying file.
     ## used for those stream whose encoding is alreadly utf-8
-    newline: NewlineType
-  NoEncTextIOWrapper* = ref object of NoEncTextIOBase
+    ##
+    ## no encoding conversion, however newline conversion is performed
     name*: PyStr
     mode*: PyStr
 
@@ -47,7 +49,7 @@ type
     encErrors: EncErrors  ## do not use string, so is always valid
     codec: NCodecInfo
 
-genProperty NoEncTextIOBase, newline, NewlineType
+genProperty TextIOBase, newline, NewlineType
 
 genProperty TextIOWrapper, encErrors, EncErrors
 genProperty TextIOWrapper, codec, NCodecInfo
