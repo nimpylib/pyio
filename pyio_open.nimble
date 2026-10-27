@@ -22,6 +22,7 @@ template pylib(x, ver) =
            else: pylibPre & x
 
 pylib "nimpatch", " ^= 0.1.1"
+pylib "handy_sugars", " ^= 0.1.0"
 pylib "pyio_abc", " ^= 0.1.0"
 pylib "pyerrors", " ^= 0.1.0"
 pylib "pywarnings", " ^= 0.1.0"
