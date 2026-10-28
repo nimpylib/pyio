@@ -22,9 +22,11 @@ import pkg/ncodecs
 import pkg/pyerrors/oserr
 import pkg/pystrbytes_decl
 import pkg/pywarnings
-import pkg/vsyncio/extraMeth/m_isatty
+import pkg/vsyncio/extraMeth/[m_isatty, m_initBufAsPy]
+import pkg/vsyncio/extra/openWithBuffering
 import pkg/auditfunc as sys
 import pkg/nimpatch/winOpenFileHandle
+export m_initBufAsPy
 
 import ./[types, consts, funcs, utils,]
 
@@ -186,7 +188,7 @@ template genOpenInfo(result: untyped; file; mode: static string,
     if buffering == 0:
       result = FileIO()
     else:
-      result = FileIO() # XXX: currently it's FileIO but is buffered in fact
+      result = FileIO() # XXX: currently while buffering or not depends on `.raw`
       #[
       when updating:
         result = BufferedRandom()
@@ -222,34 +224,14 @@ when defined(js):
     file.raiseExcWithPath(getErrno().OSErrorCode)
   proc raiseOsOrFileNotFoundError(file: int) =
     raiseExcWithPath($file, getErrno().OSErrorCode)
-
-  proc initBufAsPy*(nfile: var nio.File, buf: int) = discard
 else:
-  proc c_setvbuf(f: nio.File, buf: pointer, mode: cint, size: csize_t): cint {.
-    importc: "setvbuf", header: "<stdio.h>".}
-  let
-    IOFBF {.importc: "_IOFBF", nodecl.}: cint
-    IOLBF {.importc: "_IOLBF", nodecl.}: cint
-    # NOTE: For Win32, the behavior is the same as _IOFBF - Full Buffering
-    IONBF {.importc: "_IONBF", nodecl.}: cint
-
   proc raiseOsOrFileNotFoundError[T](file: PathLike[T]) = file.raiseExcWithPath()
   proc raiseOsOrFileNotFoundError(file: int) = raiseExcWithPath($file)
 
-  proc initBufAsPy*(nfile: var nio.File, buf: int) =
-    ## init buffering as Python's
-    var (bfMode, bfSize) =
-      if buf == 1: (IOLBF, 0)
-      elif buf > 0 and buf.uint <= high(uint):
-        (IOFBF, buf)
-      elif buf == 0:
-        (IONBF, 0)
-      else: doAssert false;(typeof(IOFBF)(0), 0)
-    discard c_setvbuf(nfile, nil, bfMode, cast[csize_t](bfSize))
 
 template openImpl(result: untyped;
   file, mode1;
-  buffering: int,
+  buffering1: int,
   encoding1,
   errors1,
   newline1: typed
@@ -259,7 +241,7 @@ template openImpl(result: untyped;
     FileMode, FileHandle,
     open, `file=`
 
-  var buf = buffering
+  var buf = buffering1
   var
     nmode: FileMode
   const smode = $mode1
@@ -269,14 +251,13 @@ template openImpl(result: untyped;
   var nfile: nio.File
   sys.audit("open", file, smode)  ## XXX: PY-DIFF: 3rd arg shall be flags
   when file is int:
-    let succ = open(nfile, FileHandle file, mode=nmode)
+    let succ = open(nfile, FileHandle file, nmode, buffering=buf)
   else:
-    let succ = open(nfile, $file, mode=nmode)
+    let succ = open(nfile, $file, nmode, buffering=buf)
   # Nim/Python:
   #  The file handle associated with the resulting File is not inheritable.
   if not succ:
     file.raiseOsOrFileNotFoundError()
-  nfile.initBufAsPy(buf)
   
   `file=` result, nfile  # cannot write as .file= 
 

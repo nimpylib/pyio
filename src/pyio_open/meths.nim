@@ -23,6 +23,7 @@ import std/[
   strutils, unicode,
 ]
 import pkg/vsyncio as nio
+import pkg/vsyncio/extraMeth/[m_pushCharBack, m_flush]
 import pkg/ncodecs
 import pkg/pyerrors/oserr
 import pkg/pystrbytes_decl
@@ -31,17 +32,10 @@ import ./[types, consts,]
 
 export consts
 
-converter toUnderFile(f: IOBase): nio.File = f.file
-
 proc flush*(f: IOBase) =
-  when defined(js):
-    f.file.flushFile()
-  else:
-    proc c_fflush(f: syncio.File): cint {.cdecl,
-      importc: "fflush", header: "<stdio.h>".}
-    let ret = f.file.c_fflush()
-    if ret != 0:
-      raiseErrno()
+  f.file.flush()
+
+converter toUnderFile(f: IOBase): nio.File = f.file
 
 func tell*(f: IOBase): int64 = f.getFilePos()
 
@@ -93,22 +87,10 @@ method seek*(self: TextIOWrapper, cookie: int64, whence=SEEK_SET): int64{.discar
   # and replay the effect of read(chars_to_skip) from there.
   return procCall seek(IOBase(self), 0, whence)
 
-when not defined(js):
-  proc c_fgetc(stream: syncio.File): cint {.
-    importc: "fgetc", header: "<stdio.h>", tags: [].}
-  proc c_ungetc(c: cint, f: syncio.File): cint {.
-    importc: "ungetc", header: "<stdio.h>", tags: [].}
-
 proc peekChar(self: IOBase): char =
-  when defined(js):
-    let c = self.file.readChar()
-    self.file.pushCharBack(c)
-    result = c
-  else:
-    let ci = c_fgetc(self.file)
-    if ci < 0.cint: raise newException(EOFError, "")
-    discard c_ungetc(ci, self.file)
-    result = char ci
+  let c = self.file.readChar()
+  self.file.pushCharBack(c)
+  result = c
 
 template Iencode =
   result = self.codec.decode(result)
