@@ -7,5 +7,4 @@ const
 
 const DefNewLine* = "None"  ## here it's used to mean `open(...newline=None)` in Python (i.e. Universial NewLine)
 
-const DEFAULT_BUFFER_SIZE* = 8192
 

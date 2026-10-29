@@ -61,29 +61,6 @@ proc toSet(s: string): set[char] =
 const False=false
 const True=true
 
-template getBlkSize(fd: int): int = 0  # TODO: use fstat instead!
-when defined(js):
-  template getBlkSize(p: PathLike): int = 0
-else:
-  template getBlkSize(p: PathLike): int =
-    getFileInfo($p, followSymlink=true).blockSize
-
-proc norm_buffering(file: CanIOOpenT, buffering: var int): bool =
-  ## returns line_buffering
-  var line_buffering = False  # not used yet here
-  if buffering == 1 or buffering < 0 and file.isatty():
-      buffering = -1
-      line_buffering = True
-  if buffering < 0:
-      buffering = DEFAULT_BUFFER_SIZE
-      try:
-          #bs = os.fstat(raw.fileno()).st_blksize
-          let bs = getBlkSize file
-          if bs > 1: buffering = bs
-      except OSError: discard
-  if buffering < 0: raise_ValueError("invalid buffering size")
-  result = line_buffering
-
 proc parseNewLineType(nl: string): NewLineType =
   case nl
   of DefNewLine: nlUniversal
@@ -135,7 +112,7 @@ template genOpenInfo(result: untyped; file; mode: static string,
     initTextIO,
     TextIOWrapper, 
     RawIOBase, BufferedIOBase, BufferedReader, BufferedWriter, BufferedRandom,
-    DefErrors, DefEncoding, norm_buffering,
+    DefErrors, DefEncoding,
     FileMode, PathLike, fileExistsInternal
   const
     modes = toSet mode
@@ -178,7 +155,8 @@ template genOpenInfo(result: untyped; file; mode: static string,
                     "mode, the default buffer size will be used",
                     RuntimeWarning, 2)
   # raw = FileIO( ... )
-  let _ = norm_buffering(file, buffering)  # line_buffering is not used yet
+  # buffering normalization is to be performed on pkg/vsyncio
+  let _ = buffering == 1  # line_buffering is not used yet
   when not binary:
     if buffering == 0:
         raise_ValueError("can't have unbuffered text I/O")
