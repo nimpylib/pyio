@@ -24,6 +24,5 @@ template pylib(x, ver) =
 
 pylib "pyio_abc", " ^= 0.1.0"
 pylib "pyio_open", " ^= 0.1.0"
-pylib "posixos", " ^= 0.1.0"
 
 
