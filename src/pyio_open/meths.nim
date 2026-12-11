@@ -23,7 +23,7 @@ import std/[
   strutils, unicode,
 ]
 import pkg/vsyncio as nio
-import pkg/vsyncio/extraMeth/[m_pushCharBack, m_flush]
+import pkg/vsyncio/extraMeth/[m_pushCharBack, m_flush, m_truncate]
 import pkg/ncodecs
 import pkg/pyerrors/oserr
 import pkg/pystrbytes_decl
@@ -366,8 +366,7 @@ proc write*(self: TextIOWrapper, s: PyStr): int{.discardable, EncodingIOEffects.
 genW NoEncTextIOWrapper, self.write str s
 genW      TextIOWrapper, self.write str s
 
-#[
-proc truncate*(self: IOBase): int{.discardable.} =
+proc truncate*(self: IOBase): int64{.discardable.} =
   runnableExamples:
     const fn = "tempfiletest"
     var f = open(fn, "w+")
@@ -376,13 +375,15 @@ proc truncate*(self: IOBase): int{.discardable.} =
     f.truncate()
     assert f.read() == ""
     f.close()
-  result = self.tell().int
-  truncate self.fileno, result
+  #result = self.tell().int
+  #truncate self.fileno, result
+  result = self.file.truncate 
 
 proc truncate*(self: IOBase, size: int64): int64{.discardable.} =
-  truncate self.fileno, size
-  size
-]#
+  #truncate self.fileno, size
+  #size
+  result = self.file.truncate(size)
+
 # workaround,
 #  a Nim's bug: when ref object+method+var+procCall
 #   error: 'self_p0' is a pointer to pointer; did you mean to dereference it before applying '->' to it?
