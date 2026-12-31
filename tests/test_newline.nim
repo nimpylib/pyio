@@ -3,7 +3,7 @@ import ./utils
 import std/[unicode, strutils]
 import std/unittest
 
-import pyio_open as io
+import pyio as io
 
 suite "newline":
   test "write+read":

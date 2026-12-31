@@ -2,7 +2,7 @@
 
 version       = "0.1.0"
 author        = "litlighilit"
-description   = "provide open function like Python's io.open/builtins.open"
+description   = "Lib/io of Python porting to Nim"
 license       = "MIT"
 srcDir        = "src"
 

@@ -1,5 +1,5 @@
 
-import pyio_open as io
+import pyio as io
 
 
 const fn* = "tempfiletest2"

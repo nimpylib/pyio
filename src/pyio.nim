@@ -1,10 +1,10 @@
 
 import pkg/handy_sugars/trans_imp
 
-impExpCwd pyio_open, [
+impExpCwd pyio, [
   meths, openImpl, funcs,
 ]
-import pyio_open/types
+import ./pyio/types
 export types except NewlineType,
        file, `file=`,
        newline, `newline=`,

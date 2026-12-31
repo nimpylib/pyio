@@ -1,7 +1,7 @@
 
 import std/unittest
 
-import pyio_open
+import pyio
 import ncodecs
 
 import ./utils

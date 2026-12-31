@@ -1,6 +1,6 @@
 import std/unittest
 
-import pyio_open as io
+import pyio as io
 import ./utils
 
 test "closed":
